@@ -3,16 +3,26 @@ set -Eeuo pipefail
 cd -- "$(dirname -- "$0")"
 umask 077
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-gpu=0; restore=0; ollama=0
+gpu=0; restore=0; ollama=0; init_workflows=0
 for arg in "$@"; do
   case "$arg" in
     --gpu) gpu=1 ;;
     --restore) restore=1 ;;
     --ollama) ollama=1 ;;
-    --help|-h) echo 'Usage: bash deploy.sh [--gpu] [--restore] [--ollama]'; exit 0 ;;
+    --init-workflows) init_workflows=1 ;;
+    --help|-h) echo 'Usage: bash deploy.sh [--gpu] [--restore] [--ollama] [--init-workflows]'; exit 0 ;;
     *) fail "Unknown option: $arg" ;;
   esac
 done
+if (( restore && init_workflows )); then fail 'Do not combine --restore with --init-workflows'; fi
+if (( init_workflows )); then
+  for file in 01-collector.json 02-details-fetcher.json 03-job-analyzer.json 04-application-generator.json; do
+    [[ -s "workflows/$file" ]] || fail "Missing workflow: $file"
+  done
+  echo 'WARNING: import can overwrite workflows with matching IDs. Use only for first installation.'
+  read -r -p 'Type IMPORT to continue: ' confirm
+  [[ "$confirm" == IMPORT ]] || fail 'Import cancelled'
+fi
 command -v docker >/dev/null || fail 'Docker is required'
 command -v curl >/dev/null || fail 'curl is required'
 [[ -f compose.yaml ]] || fail 'compose.yaml not found'
@@ -84,6 +94,18 @@ if (( restore )); then
   "${c[@]}" exec -T postgres pg_restore -U jobhunter -d jobhunter --exit-on-error --single-transaction < migration/jobhunter.dump
   "${c[@]}" run --rm --no-deps --user 0:0 -v "$PWD/migration:/backup:ro" --entrypoint sh n8n -ec 'tar -xzf /backup/n8n.tar.gz -C /home/node/.n8n; chown -R 1000:1000 /home/node/.n8n'
   touch migration/RESTORED
+else
+  [[ -s database/init.sql ]] || fail 'database/init.sql not found'
+  count=$("${c[@]}" exec -T postgres psql -X -U jobhunter -d jobhunter -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")
+  expected=$("${c[@]}" exec -T postgres psql -X -U jobhunter -d jobhunter -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('jobs','job_analysis','candidate_profiles','cv_versions') AND table_type='BASE TABLE'")
+  if [[ "$count" == 0 ]]; then
+    echo 'Initializing PostgreSQL schema...'
+    "${c[@]}" exec -T postgres psql -X -U jobhunter -d jobhunter -v ON_ERROR_STOP=1 --single-transaction < database/init.sql
+  elif [[ "$expected" == 4 ]]; then
+    echo 'Existing Job Hunter tables found; leaving schema unchanged.'
+  else
+    fail 'Nonempty database with incomplete Job Hunter schema; inspect manually.'
+  fi
 fi
 "${c[@]}" up -d --wait --wait-timeout 180 llama-cpp
 endpoint=$("${c[@]}" port llama-cpp 8080)
@@ -102,5 +124,12 @@ for ((i=0;i<90;i++)); do
   (( i < 89 )) || fail 'n8n is not ready; inspect its container logs'
   sleep 2
 done
+if (( init_workflows )); then
+  echo 'Importing repository workflows (explicit first-install option)...'
+  stage=$("${c[@]}" exec -T -u node n8n mktemp -d /tmp/job-hunter-import.XXXXXX)
+  "${c[@]}" cp workflows/. "n8n:$stage/"
+  "${c[@]}" exec -T -u node n8n n8n import:workflow --separate --input="$stage/"
+  "${c[@]}" exec -T -u node n8n rm -rf "$stage"
+fi
 "${c[@]}" ps
 printf '\nJob Hunter is running.\nn8n: http://%s\nllama.cpp: http://%s\n' "$endpoint_n8n" "$endpoint"

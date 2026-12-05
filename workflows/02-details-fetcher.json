@@ -1,0 +1,314 @@
+{
+  "id": "uxKvzrurrnwMHykx",
+  "name": "Job Details Fetcher",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        160,
+        0
+      ],
+      "id": "0dc1ed65-d5be-4e02-9054-a2089cadafc8",
+      "name": "Fetch CV.lv Page"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "html",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "external_url",
+              "cssSelector": "iframe[title=\"urlDetails\"]",
+              "returnValue": "attribute",
+              "attribute": "src"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        320,
+        0
+      ],
+      "id": "2faf460a-7c07-4189-8da3-64bfcc5aabc1",
+      "name": "Parse CV.lv Page"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        0
+      ],
+      "id": "221f9142-cb22-432e-9728-9596c9fd5ce7",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select j.* from jobs j WHERE LOWER(j.SOURCE)='cv.lv' ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "52dd4420-7b75-4dd6-a31d-19bff7ed8cb0",
+      "name": "Select CV.lv Jobs"
+    },
+    {
+      "parameters": {
+        "url": "=\t{{ $json.external_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        800,
+        -96
+      ],
+      "id": "70d2886c-18c5-4ba3-aa2c-8795d28795e3",
+      "name": "Fetch External Page"
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "html",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "description",
+              "cssSelector": "body"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1024,
+        -96
+      ],
+      "id": "638f6a49-53ea-4ebe-9bb7-e7b1d09ca179",
+      "name": "Parse External Page"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7afb1dee-4cce-410c-ad46-bfd85586c0da",
+              "name": "=job_id",
+              "value": "={{ $('Select CV.lv Jobs').item.json.job_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d7e9f482-2620-42a3-900b-76a8f7a91a79",
+              "name": "source",
+              "value": "={{ $('Select CV.lv Jobs').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "3d383b8c-9eea-4028-a312-7957074afd25",
+              "name": "description",
+              "value": "={{ $json.description.replace(/\\n{3,}/g, '\\n\\n').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": false
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        -96
+      ],
+      "id": "5c7b424b-0739-4324-a5c4-0e7ee3897701",
+      "name": "Normalize Description"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE jobs\nSET description = $3\nWHERE job_id = $1\n  AND source = $2\nRETURNING\n    job_id,\n    source,\n    title,\n    LENGTH(description) AS description_length;",
+        "options": {
+          "queryReplacement": "={{ [$json.job_id, $json.source, $json.description] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1472,
+        -96
+      ],
+      "id": "914f9f00-ffc3-4e21-9663-57ebac54a0d3",
+      "name": "Execute a SQL query"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "90712f9b-2abb-4cc2-a45a-d724cadedc76",
+              "leftValue": "={{ $json.external_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        544,
+        0
+      ],
+      "id": "a6133524-a448-4b88-aa31-95f0bf60ce4a",
+      "name": "If"
+    }
+  ],
+  "connections": {
+    "Fetch CV.lv Page": {
+      "main": [
+        [
+          {
+            "node": "Parse CV.lv Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Select CV.lv Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select CV.lv Jobs": {
+      "main": [
+        [
+          {
+            "node": "Fetch CV.lv Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse CV.lv Page": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch External Page": {
+      "main": [
+        [
+          {
+            "node": "Parse External Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse External Page": {
+      "main": [
+        [
+          {
+            "node": "Normalize Description",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Description": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Fetch External Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "tags": []
+}
