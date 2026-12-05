@@ -1,0 +1,49 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal data
+/cv/
+/credentials/
+/secrets/
+
+# AI models
+/models/
+*.gguf
+*.safetensors
+
+# Docker persistent data
+/n8n_data/
+/postgres_data/
+/ollama_data/
+
+# Migration and database backups
+/migration/
+/backups/
+*.sql.gz
+*.dump
+*.tar.gz
+*.sqlite
+*.sqlite3
+
+# Previous Docker configurations
+compose.backup.yaml
+compose.before-*.yaml
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+Thumbs.db
+Desktop.ini
+.DS_Store

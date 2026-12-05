@@ -1,0 +1,82 @@
+
+services:
+  n8n:
+    image: n8nio/n8n:2.49.5
+    container_name: n8n
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:5678:5678"
+
+    environment:
+      - TZ=Europe/Riga
+      - GENERIC_TIMEZONE=Europe/Riga
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RESTRICT_FILE_ACCESS_TO=/files/cv
+
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./cv:/files/cv:ro
+
+  postgres:
+    image: postgres:17
+    container_name: postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: jobhunter
+      POSTGRES_USER: jobhunter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set password in .env}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:11434:11434"
+
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+
+    volumes:
+      - ollama_data:/root/.ollama
+
+
+  llama-cpp:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: llama-cpp
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    volumes:
+      - ./models:/models:ro
+
+    command:
+      - "-m"
+      - "/models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "4096"
+      - "-t"
+      - "4"
+      - "-ngl"
+      - "0"
+      - "--parallel"
+      - "1"
+      - "--reasoning"
+      - "off"
+      - "--skip-chat-parsing"
+
+volumes:
+  n8n_data:
+  postgres_data:
+  ollama_data:
