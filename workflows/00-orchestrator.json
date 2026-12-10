@@ -22,7 +22,7 @@
       "typeVersion": 1.2,
       "position": [
         0,
-        180
+        176
       ],
       "parameters": {
         "rule": {
@@ -41,7 +41,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        220,
+        224,
         0
       ],
       "parameters": {
@@ -58,17 +58,23 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        440,
+        448,
         0
       ],
       "parameters": {
-        "source": "database",
         "workflowId": {
           "__rl": true,
           "value": "xUeK5bds33Fghu5W",
           "mode": "id"
         },
-        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
         "options": {
           "waitForSubWorkflow": true
         }
@@ -82,8 +88,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        440,
-        300
+        816,
+        736
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -99,17 +105,23 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        660,
-        0
+        800,
+        -16
       ],
       "parameters": {
-        "source": "database",
         "workflowId": {
           "__rl": true,
           "value": "uxKvzrurrnwMHykx",
           "mode": "id"
         },
-        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
         "options": {
           "waitForSubWorkflow": true
         }
@@ -123,8 +135,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        660,
-        300
+        816,
+        576
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -140,17 +152,23 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        880,
-        0
+        1120,
+        -16
       ],
       "parameters": {
-        "source": "database",
         "workflowId": {
           "__rl": true,
           "value": "UNq1RRRECNMUBZH5",
           "mode": "id"
         },
-        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
         "options": {
           "waitForSubWorkflow": true
         }
@@ -164,8 +182,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        880,
-        300
+        1056,
+        448
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -181,17 +199,23 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1100,
+        1456,
         0
       ],
       "parameters": {
-        "source": "database",
         "workflowId": {
           "__rl": true,
           "value": "SrFVxX2Sa0VFucB0",
           "mode": "id"
         },
-        "mode": "once",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
         "options": {
           "waitForSubWorkflow": true
         }
@@ -205,8 +229,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1100,
-        300
+        1280,
+        336
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -222,8 +246,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1400,
-        0
+        1664,
+        -16
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -240,8 +264,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1400,
-        300
+        1616,
+        544
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -258,8 +282,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        560,
-        -90
+        656,
+        -128
       ],
       "parameters": {
         "jsCode": "return [{json: {run_id: $execution.id}}];"
@@ -271,8 +295,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        780,
-        -90
+        960,
+        -128
       ],
       "parameters": {
         "jsCode": "return [{json: {run_id: $execution.id}}];"
@@ -284,8 +308,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1000,
-        -90
+        1296,
+        -128
       ],
       "parameters": {
         "jsCode": "return [{json: {run_id: $execution.id}}];"
