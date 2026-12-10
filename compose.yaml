@@ -2,8 +2,17 @@
 services:
   gotenberg:
     image: gotenberg/gotenberg:8
-    profiles: [pdf]
+    networks: [pdf_backend]
     restart: unless-stopped
+  cvedit:
+    build:
+      context: https://github.com/Werato/CVEdit.git#d41c4a205e863ffa76d006dd2ec32704514431dc
+    image: job-hunter/cvedit:d41c4a2
+    restart: unless-stopped
+    environment:
+      Pdf__BaseUrl: http://gotenberg:3000/
+    networks: [default, pdf_backend]
+    depends_on: [gotenberg]
   n8n:
     image: n8nio/n8n:2.49.5@sha256:c349b24d6e242b4ea14d75e6f1a90c50e348cf4b1c4512b4a0a50219ead6533d
     restart: unless-stopped
@@ -17,7 +26,7 @@ services:
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
       N8N_RESTRICT_FILE_ACCESS_TO: /files/cv
       N8N_SSRF_PROTECTION_ENABLED: "true"
-      N8N_SSRF_ALLOWED_HOSTNAMES: llama-cpp
+      N8N_SSRF_ALLOWED_HOSTNAMES: llama-cpp,cvedit
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
       EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
       EXECUTIONS_DATA_SAVE_ON_ERROR: none
@@ -98,3 +107,7 @@ volumes:
   n8n_data:
   postgres_data:
   ollama_data:
+
+networks:
+  pdf_backend:
+    internal: true

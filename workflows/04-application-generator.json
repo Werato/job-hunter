@@ -106,6 +106,33 @@
           "queryReplacement": "={{ [($('Called by Pipeline').isExecuted ? $('Called by Pipeline').first().json.run_id : null) ?? null, $('Select CV').item.json.source, $('Select CV').item.json.job_id, $('Select CV').item.json.profile_id, $execution.id, $('Select CV').item.json.input_revision, $json.choices?.[0]?.message?.content ?? null, $json.choices?.[0]?.finish_reason === 'stop', $('Select CV').item.json.cv_path] }}"
         }
       }
+    },
+    {
+      "id": "85375222-1f73-4e5c-b242-0078e1b78baa",
+      "name": "Generate Cover Letter PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1000,
+        220
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://cvedit:8080/api/v1/cover-letter/pdf",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { name: $('Select CV').item.json.professional_data?.name || 'Candidate', recipient: $('Select CV').item.json.company, body: $json.choices[0].message.content } }}",
+        "options": {
+          "timeout": 90000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      }
     }
   ],
   "connections": {
@@ -158,6 +185,11 @@
         [
           {
             "node": "Save Application Draft",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Cover Letter PDF",
             "type": "main",
             "index": 0
           }

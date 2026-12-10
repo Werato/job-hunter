@@ -3,13 +3,13 @@ set -Eeuo pipefail
 cd -- "$(dirname -- "$0")"
 umask 077
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-gpu=0; restore=0; ollama=0; pdf=0; init_workflows=0; repair=0
+gpu=0; restore=0; ollama=0; init_workflows=0; repair=0
 for arg in "$@"; do
   case "$arg" in
     --gpu) gpu=1 ;;
     --restore) restore=1 ;;
     --ollama) ollama=1 ;;
-    --pdf) pdf=1 ;;
+    --pdf) : ;; # Compatibility: PDF services are now installed by default.
     --repair-credential) repair=1 ;;
     --init-workflows) init_workflows=1 ;;
     --help|-h) echo 'Usage: bash deploy.sh [--gpu] [--restore] [--ollama] [--pdf] [--init-workflows|--repair-credential]'; exit 0 ;;
@@ -46,7 +46,6 @@ if (( gpu )); then
   c+=(-f compose.gpu.yaml)
 fi
 if (( ollama )); then c+=(--profile ollama); fi
-if (( pdf )); then c+=(--profile pdf); fi
 mkdir -p cv models
 if (( restore )); then
   [[ -f migration/COMPLETE && -s migration/n8n.tar.gz && -s migration/jobhunter.dump && -s migration/.env ]] || fail 'Incomplete migration directory'
@@ -189,9 +188,7 @@ done
 if (( ollama )); then
   "${c[@]}" up -d --wait --wait-timeout 180 ollama || fail 'Could not start ollama; inspect docker compose -p job-hunter logs ollama'
 fi
-if (( pdf )); then
-  "${c[@]}" up -d --wait --wait-timeout 180 gotenberg || fail 'Could not start gotenberg; inspect docker compose -p job-hunter logs gotenberg'
-fi
+"${c[@]}" up -d --build --wait --wait-timeout 180 cvedit || fail 'Could not build or start CVEdit from the pinned GitHub revision'
 "${c[@]}" up -d --wait --wait-timeout 180 n8n || fail 'Could not start n8n; inspect docker compose -p job-hunter logs n8n'
 endpoint_n8n=$("${c[@]}" port n8n 5678)
 for ((i=0;i<90;i++)); do

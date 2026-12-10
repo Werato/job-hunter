@@ -40,7 +40,7 @@ For another compatible GGUF, set `MODEL_FILE` in your local `.env` and place tha
 - **Transfer interrupted.** Retry `bash deploy.sh --restore` against the same target project and transfer files. The PostgreSQL checkpoint prevents reloading a completed database. Use trusted local transfer archives containing regular files and directories. Existing custom database grants should be reviewed separately after a cross-host restore.
 - **Service startup failed.** Check the service named by deployment using `docker compose -p job-hunter logs SERVICE`. Service logs and n8n execution data may contain private information. Keep them local.
 
-Ollama and Gotenberg are optional Compose services. The five included workflows use llama.cpp and produce draft records in PostgreSQL.
+Ollama is optional. CVEdit and Gotenberg are installed by default. Docker builds CVEdit from the pinned public GitHub commit in compose.yaml. The application generator returns a cover-letter PDF in binary.data on a separate branch; it is not persisted or sent automatically. Set professional_data.name in your private profile to personalize the PDF header. Existing customized workflows are not overwritten by deploy.sh. The five included workflows use llama.cpp and produce draft records in PostgreSQL.
 
 ## Inspecting a manual run
 
