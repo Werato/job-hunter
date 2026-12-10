@@ -1,0 +1,484 @@
+{
+  "id": "JobHunterPipeline01",
+  "name": "Job Hunter - Pipeline",
+  "active": false,
+  "nodes": [
+    {
+      "id": "31b2afc5-dd98-4792-909d-ae5f38c3b93d",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "18fdc548-0f07-4023-a917-66b67e089e07",
+      "name": "Schedule Trigger",
+      "disabled": true,
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */3 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fb888b01-a4dc-46bb-9efc-06f2ade52cac",
+      "name": "Start Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH expired AS (\n UPDATE pipeline_runs SET status='failed',finished_at=now()\n WHERE status='running' AND started_at < now()-interval '3 hours'\n RETURNING run_id\n), acquired AS (\n INSERT INTO pipeline_runs(run_id,trigger_mode)\n SELECT $1,$2 WHERE ($2='manual' OR EXISTS (\n   SELECT 1 FROM pipeline_runs\n   WHERE trigger_mode='manual' AND status='completed'\n     AND summary->>'drafts_saved' ~ '^[1-9][0-9]*$'\n )) AND NOT EXISTS (\n   SELECT 1 FROM pipeline_runs WHERE status='running' AND started_at >= now()-interval '3 hours'\n )\n ON CONFLICT DO NOTHING RETURNING run_id\n)\nSELECT run_id FROM acquired;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id, $('Manual Trigger').isExecuted ? 'manual' : 'scheduled'] }}"
+        }
+      }
+    },
+    {
+      "id": "534e5971-8c46-4c64-a193-fb5f6f3430b2",
+      "name": "Collect Jobs",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "xUeK5bds33Fghu5W",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5f2e179e-2390-4cd5-8ec9-6f8b7d19257b",
+      "name": "Log Collect Jobs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO pipeline_errors(run_id,stage,message) VALUES ($1,$2,$3) RETURNING error_id;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id, 'Collect Jobs', String($json.error?.message ?? $json.error ?? 'Stage failed').slice(0,1000)] }}"
+        }
+      }
+    },
+    {
+      "id": "d8e7d54f-662e-430a-9495-c1f53320a826",
+      "name": "Fetch Details",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "uxKvzrurrnwMHykx",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "0e079114-f917-4c17-9816-9966415f6023",
+      "name": "Log Fetch Details",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO pipeline_errors(run_id,stage,message) VALUES ($1,$2,$3) RETURNING error_id;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id, 'Fetch Details', String($json.error?.message ?? $json.error ?? 'Stage failed').slice(0,1000)] }}"
+        }
+      }
+    },
+    {
+      "id": "af1f85f6-bc72-47a9-87ca-69e092d601a1",
+      "name": "Analyze Jobs",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "UNq1RRRECNMUBZH5",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "ca6da691-2298-4620-8adf-326837892c7b",
+      "name": "Log Analyze Jobs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO pipeline_errors(run_id,stage,message) VALUES ($1,$2,$3) RETURNING error_id;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id, 'Analyze Jobs', String($json.error?.message ?? $json.error ?? 'Stage failed').slice(0,1000)] }}"
+        }
+      }
+    },
+    {
+      "id": "457c7935-848b-421b-a185-8decb395e193",
+      "name": "Generate Drafts",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "SrFVxX2Sa0VFucB0",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "07d1405a-9545-422d-8d8f-8bb1144f1690",
+      "name": "Log Generate Drafts",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO pipeline_errors(run_id,stage,message) VALUES ($1,$2,$3) RETURNING error_id;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id, 'Generate Drafts', String($json.error?.message ?? $json.error ?? 'Stage failed').slice(0,1000)] }}"
+        }
+      }
+    },
+    {
+      "id": "1124d77a-5512-4dad-96e6-1dc2ebb251e7",
+      "name": "Finish Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1400,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH counts AS (\n SELECT (SELECT count(*) FROM pipeline_errors WHERE run_id=$1) AS errors,\n        count(*) FILTER (WHERE stage='collect') AS jobs,\n        count(*) FILTER (WHERE stage='details') AS details,\n        count(*) FILTER (WHERE stage='analysis') AS analyses,\n        count(*) FILTER (WHERE stage='draft') AS drafts\n FROM pipeline_events WHERE run_id=$1\n)\nUPDATE pipeline_runs SET finished_at=now(),status=CASE WHEN counts.errors>0 THEN 'partial' ELSE 'completed' END,\n summary=jsonb_build_object('jobs_changed',jobs,'details_updated',details,\n                           'analyses_saved',analyses,'drafts_saved',drafts,'errors',errors)\nFROM counts WHERE run_id=$1 AND status='running' RETURNING run_id,status,summary;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id] }}"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "effbd6ce-d08a-4498-9e43-a8897a25112c",
+      "name": "Finish Failed Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1400,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH counts AS (\n SELECT (SELECT count(*) FROM pipeline_errors WHERE run_id=$1) AS errors,\n        count(*) FILTER (WHERE stage='collect') AS jobs,\n        count(*) FILTER (WHERE stage='details') AS details,\n        count(*) FILTER (WHERE stage='analysis') AS analyses,\n        count(*) FILTER (WHERE stage='draft') AS drafts\n FROM pipeline_events WHERE run_id=$1\n)\nUPDATE pipeline_runs SET finished_at=now(),status='failed',\n summary=jsonb_build_object('jobs_changed',jobs,'details_updated',details,\n                           'analyses_saved',analyses,'drafts_saved',drafts,'errors',errors)\nFROM counts WHERE run_id=$1 AND status='running' RETURNING run_id,status,summary;",
+        "options": {
+          "queryReplacement": "={{ [$execution.id] }}"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "d54d525b-2130-5ca3-8852-fc97af8751c2",
+      "name": "Prepare Fetch Details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        -90
+      ],
+      "parameters": {
+        "jsCode": "return [{json: {run_id: $execution.id}}];"
+      }
+    },
+    {
+      "id": "d6d6efc2-02e9-59b6-9d45-f7bf6be4af34",
+      "name": "Prepare Analyze Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        -90
+      ],
+      "parameters": {
+        "jsCode": "return [{json: {run_id: $execution.id}}];"
+      }
+    },
+    {
+      "id": "8855ab04-32f8-581c-882c-b82e2651f47f",
+      "name": "Prepare Generate Drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -90
+      ],
+      "parameters": {
+        "jsCode": "return [{json: {run_id: $execution.id}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Start Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Start Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Run": {
+      "main": [
+        [
+          {
+            "node": "Collect Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Jobs": {
+      "main": [
+        [
+          {
+            "node": "Prepare Fetch Details",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Collect Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Collect Jobs": {
+      "main": [
+        [
+          {
+            "node": "Finish Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Details": {
+      "main": [
+        [
+          {
+            "node": "Prepare Analyze Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Fetch Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Fetch Details": {
+      "main": [
+        [
+          {
+            "node": "Finish Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Jobs": {
+      "main": [
+        [
+          {
+            "node": "Prepare Generate Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Analyze Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Analyze Jobs": {
+      "main": [
+        [
+          {
+            "node": "Finish Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Drafts": {
+      "main": [
+        [
+          {
+            "node": "Finish Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Generate Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Generate Drafts": {
+      "main": [
+        [
+          {
+            "node": "Finish Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Fetch Details": {
+      "main": [
+        [
+          {
+            "node": "Fetch Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Analyze Jobs": {
+      "main": [
+        [
+          {
+            "node": "Analyze Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Generate Drafts": {
+      "main": [
+        [
+          {
+            "node": "Generate Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 7200
+  },
+  "pinData": {}
+}

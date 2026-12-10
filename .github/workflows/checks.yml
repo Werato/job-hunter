@@ -1,0 +1,18 @@
+name: Release checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash -n deploy.sh
+          bash -n scripts/import-profile.sh
+          node --check scripts/bootstrap-n8n.cjs
+          python3 tests/check.py
+          POSTGRES_PASSWORD=synthetic-compose-check docker compose --env-file .env.example config --quiet
+          POSTGRES_PASSWORD=synthetic-compose-check docker compose --env-file .env.example -f compose.yaml -f compose.gpu.yaml --profile ollama --profile pdf config --quiet
+      - run: python3 tests/integration.py

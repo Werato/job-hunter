@@ -18,6 +18,12 @@
               "responseFormat": "text",
               "outputPropertyName": "html"
             }
+          },
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
           }
         }
       },
@@ -28,7 +34,8 @@
         0
       ],
       "id": "0dc1ed65-d5be-4e02-9054-a2089cadafc8",
-      "name": "Fetch CV.lv Page"
+      "name": "Fetch CV.lv Page",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -69,8 +76,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select j.* from jobs j WHERE LOWER(j.SOURCE)='cv.lv' ",
-        "options": {}
+        "query": "WITH candidates AS (\n SELECT j.*,0 AS profile_id,\n md5(jsonb_build_array(j.url,j.listing_description)::text) AS input_revision\n FROM jobs j WHERE lower(source)='cv.lv' AND details_status='pending'\n   AND url ~ '^https://www\\.cv\\.lv/'\n), eligible AS (\n SELECT c.* FROM candidates c\n LEFT JOIN pipeline_work w ON (w.stage,w.source,w.job_id,w.profile_id)=('details',c.source,c.job_id,c.profile_id)\n WHERE w.input_revision IS DISTINCT FROM c.input_revision OR (w.next_attempt<=now() AND w.attempts<5)\n ORDER BY c.fetched_at DESC,c.source,c.job_id\n LIMIT 20\n), claimed AS (\n INSERT INTO pipeline_work(stage,source,job_id,profile_id,input_revision,claim_id,attempts,next_attempt)\n SELECT 'details',source,job_id,profile_id,input_revision,$1,1,now()+interval '40 minutes' FROM eligible\n ON CONFLICT(stage,source,job_id,profile_id) DO UPDATE SET\n  input_revision=excluded.input_revision, claim_id=excluded.claim_id,\n  attempts=CASE WHEN pipeline_work.input_revision=excluded.input_revision THEN pipeline_work.attempts+1 ELSE 1 END,\n  next_attempt=excluded.next_attempt\n WHERE pipeline_work.input_revision<>excluded.input_revision\n    OR (pipeline_work.next_attempt<=now() AND pipeline_work.attempts<5)\n RETURNING source,job_id,profile_id\n)\nSELECT e.* FROM eligible e JOIN claimed USING(source,job_id,profile_id);",
+        "options": {
+          "queryReplacement": "={{ [$execution.id] }}"
+        }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
@@ -83,12 +92,18 @@
     },
     {
       "parameters": {
-        "url": "=\t{{ $json.external_url }}",
+        "url": "={{ $json.external_url }}",
         "options": {
           "response": {
             "response": {
               "responseFormat": "text",
               "outputPropertyName": "html"
+            }
+          },
+          "timeout": 20000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
             }
           }
         }
@@ -100,7 +115,8 @@
         -96
       ],
       "id": "70d2886c-18c5-4ba3-aa2c-8795d28795e3",
-      "name": "Fetch External Page"
+      "name": "Fetch External Page",
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -131,7 +147,7 @@
           "assignments": [
             {
               "id": "7afb1dee-4cce-410c-ad46-bfd85586c0da",
-              "name": "=job_id",
+              "name": "job_id",
               "value": "={{ $('Select CV.lv Jobs').item.json.job_id }}",
               "type": "string"
             },
@@ -144,7 +160,13 @@
             {
               "id": "3d383b8c-9eea-4028-a312-7957074afd25",
               "name": "description",
-              "value": "={{ $json.description.replace(/\\n{3,}/g, '\\n\\n').trim() }}",
+              "value": "={{ ($json.description ?? \"\").replace(/\\n{3,}/g, \"\\n\\n\").trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "1eb0e9e9-b327-5551-a525-852758b4eedd",
+              "name": "application_url",
+              "value": "={{ $('Parse CV.lv Page').item.json.external_url }}",
               "type": "string"
             }
           ]
@@ -165,9 +187,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "UPDATE jobs\nSET description = $3\nWHERE job_id = $1\n  AND source = $2\nRETURNING\n    job_id,\n    source,\n    title,\n    LENGTH(description) AS description_length;",
+        "query": "WITH owned AS (\n SELECT w.source,w.job_id FROM pipeline_work w JOIN jobs j USING(source,job_id)\n WHERE w.stage='details' AND (w.source,w.job_id,w.profile_id,w.claim_id)=($2,$3,0,$4)\n AND w.input_revision=md5(jsonb_build_array(j.url,j.listing_description)::text)\n FOR UPDATE OF w\n), saved AS (\n UPDATE jobs j SET description=coalesce(nullif(btrim($5),''),j.description),\n application_url=CASE WHEN nullif(btrim($5),'') IS NOT NULL THEN $6 ELSE j.application_url END,\n details_status=CASE WHEN nullif(btrim($5),'') IS NOT NULL THEN 'done'\n WHEN false OR w.attempts>=5 THEN 'unavailable' ELSE 'pending' END,\n details_fetched_at=now()\n FROM owned o JOIN pipeline_work w ON (w.stage,w.source,w.job_id,w.profile_id)=('details',o.source,o.job_id,0)\n WHERE (j.source,j.job_id)=(o.source,o.job_id) RETURNING j.source,j.job_id,j.details_status\n), delayed AS (\n UPDATE pipeline_work w SET next_attempt=now()+interval '5 minutes'\n FROM saved s WHERE (w.stage,w.source,w.job_id,w.profile_id)=('details',s.source,s.job_id,0)\n AND s.details_status='pending'\n), errors AS (\n INSERT INTO pipeline_errors(run_id,stage,message)\n SELECT (SELECT run_id FROM pipeline_runs WHERE run_id=$1),'details',\n  'Details unavailable for '||s.source||'/'||s.job_id\n FROM saved s WHERE details_status<>'done'\n), events AS (\n INSERT INTO pipeline_events(run_id,stage,source,job_id)\n SELECT r.run_id,'details',saved.source,saved.job_id FROM saved\n JOIN pipeline_runs r ON r.run_id = $1 AND r.status='running'\n ON CONFLICT DO NOTHING\n)\nSELECT * FROM saved;",
         "options": {
-          "queryReplacement": "={{ [$json.job_id, $json.source, $json.description] }}"
+          "queryReplacement": "={{ [($('Called by Pipeline').isExecuted ? $('Called by Pipeline').first().json.run_id : null) ?? null, $json.source, $json.job_id, $execution.id, $json.description, $json.application_url] }}"
         }
       },
       "type": "n8n-nodes-base.postgres",
@@ -191,11 +213,11 @@
           "conditions": [
             {
               "id": "90712f9b-2abb-4cc2-a45a-d724cadedc76",
-              "leftValue": "={{ $json.external_url }}",
+              "leftValue": "={{ /^https:\\/\\/(?:[a-z0-9-]+\\.)+[a-z]{2,}(?:[/?#]|$)/i.test($json.external_url ?? \"\") }}",
               "rightValue": "",
               "operator": {
-                "type": "string",
-                "operation": "notEmpty",
+                "type": "boolean",
+                "operation": "true",
                 "singleValue": true
               }
             }
@@ -212,6 +234,36 @@
       ],
       "id": "a6133524-a448-4b88-aa31-95f0bf60ce4a",
       "name": "If"
+    },
+    {
+      "id": "f0ab2a88-1c83-4fa3-abcb-ec9dcaccbfbc",
+      "name": "Called by Pipeline",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -208,
+        180
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "4964b647-c286-48bb-910d-3502f717f588",
+      "name": "Mark Details Unavailable",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        900,
+        500
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH owned AS (\n SELECT w.source,w.job_id FROM pipeline_work w JOIN jobs j USING(source,job_id)\n WHERE w.stage='details' AND (w.source,w.job_id,w.profile_id,w.claim_id)=($2,$3,0,$4)\n AND w.input_revision=md5(jsonb_build_array(j.url,j.listing_description)::text)\n FOR UPDATE OF w\n), saved AS (\n UPDATE jobs j SET description=coalesce(NULL::text,j.description),\n application_url=coalesce(NULL::text,j.application_url),\n details_status=CASE WHEN NULL::text IS NOT NULL THEN 'done'\n WHEN $5::boolean OR w.attempts>=5 THEN 'unavailable' ELSE 'pending' END,\n details_fetched_at=now()\n FROM owned o JOIN pipeline_work w ON (w.stage,w.source,w.job_id,w.profile_id)=('details',o.source,o.job_id,0)\n WHERE (j.source,j.job_id)=(o.source,o.job_id) RETURNING j.source,j.job_id,j.details_status\n), delayed AS (\n UPDATE pipeline_work w SET next_attempt=now()+interval '5 minutes'\n FROM saved s WHERE (w.stage,w.source,w.job_id,w.profile_id)=('details',s.source,s.job_id,0)\n AND s.details_status='pending'\n), errors AS (\n INSERT INTO pipeline_errors(run_id,stage,message)\n SELECT (SELECT run_id FROM pipeline_runs WHERE run_id=$1),'details',\n  'Details unavailable for '||s.source||'/'||s.job_id\n FROM saved s WHERE details_status<>'done'\n), events AS (\n INSERT INTO pipeline_events(run_id,stage,source,job_id)\n SELECT r.run_id,'details',saved.source,saved.job_id FROM saved\n JOIN pipeline_runs r ON r.run_id = $1 AND r.status='running'\n ON CONFLICT DO NOTHING\n)\nSELECT * FROM saved;",
+        "options": {
+          "queryReplacement": "={{ [($('Called by Pipeline').isExecuted ? $('Called by Pipeline').first().json.run_id : null) ?? null, $('Select CV.lv Jobs').item.json.source, $('Select CV.lv Jobs').item.json.job_id, $execution.id, !$json.error] }}"
+        }
+      }
     }
   ],
   "connections": {
@@ -220,6 +272,13 @@
         [
           {
             "node": "Parse CV.lv Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Details Unavailable",
             "type": "main",
             "index": 0
           }
@@ -267,6 +326,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Mark Details Unavailable",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -300,13 +366,32 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Mark Details Unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Called by Pipeline": {
+      "main": [
+        [
+          {
+            "node": "Select CV.lv Jobs",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     }
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "executionTimeout": 1800
   },
   "staticData": null,
   "pinData": {},

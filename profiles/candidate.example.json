@@ -1,0 +1,19 @@
+{
+  "profile_id": 1,
+  "profile_name": "Synthetic Demo Candidate",
+  "professional_data": {
+    "summary": "Fictional platform engineer for demonstrating Job Hunter.",
+    "skills": ["Python", "PostgreSQL", "Docker", "CI/CD", "ML model deployment"],
+    "experience": [
+      {
+        "role": "Platform Engineer",
+        "organization": "Example Systems (fictional)",
+        "description": "Built containerized model deployment pipelines and monitored batch inference."
+      }
+    ]
+  },
+  "preferences": {
+    "target_roles": ["MLOps Engineer", "Platform Engineer"],
+    "work_arrangement": "remote"
+  }
+}

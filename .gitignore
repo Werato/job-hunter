@@ -47,3 +47,23 @@ compose.before-*.yaml
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Private candidate profiles (only synthetic examples may be tracked)
+/profiles/*
+!/profiles/*.example.json
+
+# Local credentials and runtime artifacts
+*.p12
+*.pfx
+*.sql.dump
+__pycache__/
+.pytest_cache/
+.venv/
+
+# Private documents and transfer artifacts outside their default directories
+*.pdf
+*.env
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm

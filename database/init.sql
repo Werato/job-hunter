@@ -1,170 +1,78 @@
---
--- PostgreSQL database dump
---
-
-\restrict 3AR4OkgzSO3MBIIaRpt2ZDIcUV0W0DzXLpH6KOiEnW1YXJpdGOgCW2wjH0dkMPr
-
--- Dumped from database version 17.12 (Debian 17.12-1.pgdg13+1)
--- Dumped by pg_dump version 17.12 (Debian 17.12-1.pgdg13+1)
-
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: candidate_profiles; Type: TABLE; Schema: public; Owner: -
---
-
+-- Job Hunter: current schema for a fresh PostgreSQL installation.
+-- Existing installations are upgraded through database/migrations.
 CREATE TABLE public.candidate_profiles (
-    profile_id integer NOT NULL,
+    profile_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     profile_name text NOT NULL,
     professional_data jsonb NOT NULL,
-    preferences jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    preferences jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-
---
--- Name: candidate_profiles_profile_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.candidate_profiles ALTER COLUMN profile_id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.candidate_profiles_profile_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
+CREATE TABLE public.jobs (
+    source text NOT NULL,
+    job_id text NOT NULL,
+    title text NOT NULL,
+    company text,
+    location text,
+    url text,
+    application_url text,
+    published_at timestamptz,
+    description text,
+    fetched_at timestamptz NOT NULL DEFAULT now(),
+    details_status text NOT NULL DEFAULT 'pending',
+    details_fetched_at timestamptz,
+    PRIMARY KEY (source, job_id)
 );
-
-
---
--- Name: cv_versions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.cv_versions (
-    cv_id integer NOT NULL,
-    profile_id integer NOT NULL,
-    target_role text NOT NULL,
-    version integer DEFAULT 1 NOT NULL,
-    cv_content text NOT NULL,
-    file_path text,
-    is_active boolean DEFAULT true NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: cv_versions_cv_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.cv_versions ALTER COLUMN cv_id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.cv_versions_cv_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: job_analysis; Type: TABLE; Schema: public; Owner: -
---
 
 CREATE TABLE public.job_analysis (
     job_id text NOT NULL,
     source text NOT NULL,
     profile_id integer NOT NULL,
     result jsonb NOT NULL,
+    raw_response text,
     diagnostics jsonb,
-    analyzed_at timestamp with time zone DEFAULT now() NOT NULL
+    analyzed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (job_id, source, profile_id),
+    CONSTRAINT job_analysis_job_fk FOREIGN KEY (source, job_id)
+        REFERENCES public.jobs (source, job_id),
+    CONSTRAINT job_analysis_profile_fk FOREIGN KEY (profile_id)
+        REFERENCES public.candidate_profiles (profile_id)
 );
 
-
---
--- Name: jobs; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.jobs (
-    job_id text NOT NULL,
+CREATE TABLE public.application_drafts (
     source text NOT NULL,
-    title text NOT NULL,
-    company text,
-    location text,
-    url text,
-    published_at timestamp with time zone,
-    description text,
-    fetched_at timestamp with time zone DEFAULT now() NOT NULL,
-    details_status text DEFAULT 'pending'::text NOT NULL,
-    details_fetched_at timestamp with time zone
+    job_id text NOT NULL,
+    profile_id integer NOT NULL,
+    cover_letter text NOT NULL,
+    cv_path text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (source, job_id, profile_id),
+    CONSTRAINT application_drafts_analysis_fk FOREIGN KEY (job_id, source, profile_id)
+        REFERENCES public.job_analysis (job_id, source, profile_id)
 );
 
+CREATE TABLE public.pipeline_runs (
+    run_id text PRIMARY KEY,
+    started_at timestamptz NOT NULL DEFAULT now(),
+    finished_at timestamptz,
+    status text NOT NULL DEFAULT 'running',
+    summary jsonb NOT NULL DEFAULT '{}'::jsonb
+);
 
---
--- Name: candidate_profiles candidate_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
+CREATE TABLE public.pipeline_errors (
+    error_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    run_id text REFERENCES public.pipeline_runs (run_id),
+    stage text NOT NULL,
+    message text NOT NULL,
+    raw_response text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Keep constraint names consistent with migrations.
+ALTER TABLE public.pipeline_errors RENAME CONSTRAINT pipeline_errors_run_id_fkey TO pipeline_errors_run_fk;
 
-ALTER TABLE ONLY public.candidate_profiles
-    ADD CONSTRAINT candidate_profiles_pkey PRIMARY KEY (profile_id);
-
-
---
--- Name: cv_versions cv_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cv_versions
-    ADD CONSTRAINT cv_versions_pkey PRIMARY KEY (cv_id);
-
-
---
--- Name: cv_versions cv_versions_profile_id_target_role_version_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cv_versions
-    ADD CONSTRAINT cv_versions_profile_id_target_role_version_key UNIQUE (profile_id, target_role, version);
-
-
---
--- Name: job_analysis job_analysis_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.job_analysis
-    ADD CONSTRAINT job_analysis_pkey PRIMARY KEY (job_id, source, profile_id);
-
-
---
--- Name: jobs jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.jobs
-    ADD CONSTRAINT jobs_pkey PRIMARY KEY (source, job_id);
-
-
---
--- Name: cv_versions cv_versions_profile_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cv_versions
-    ADD CONSTRAINT cv_versions_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES public.candidate_profiles(profile_id);
-
-
---
--- PostgreSQL database dump complete
---
-
-\unrestrict 3AR4OkgzSO3MBIIaRpt2ZDIcUV0W0DzXLpH6KOiEnW1YXJpdGOgCW2wjH0dkMPr
-
+CREATE INDEX job_analysis_profile_idx ON public.job_analysis (profile_id);
+CREATE INDEX pipeline_errors_run_idx ON public.pipeline_errors (run_id);
+CREATE INDEX jobs_fetched_at_idx ON public.jobs (fetched_at DESC);
+CREATE UNIQUE INDEX pipeline_single_running ON public.pipeline_runs (status) WHERE status = 'running';
+ALTER TABLE public.jobs CLUSTER ON jobs_pkey;

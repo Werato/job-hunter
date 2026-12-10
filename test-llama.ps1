@@ -1,3 +1,5 @@
+param([string]$BaseUrl = "http://localhost:8090")
+
 
 $body = @{
     messages = @(
@@ -13,7 +15,7 @@ $body = @{
 
 $timer = [System.Diagnostics.Stopwatch]::StartNew()
 
-$response = Invoke-RestMethod -Uri "http://localhost:8080/v1/chat/completions" -Method Post -ContentType "application/json" -Body $body
+$response = Invoke-RestMethod -Uri "$BaseUrl/v1/chat/completions" -Method Post -ContentType "application/json" -Body $body
 
 $timer.Stop()
 

@@ -260,8 +260,10 @@
           "convertFieldsToString": false
         },
         "options": {
-          "skipOnConflict": true
-        }
+          "queryReplacement": "={{ [($('Called by Pipeline').isExecuted ? $('Called by Pipeline').first().json.run_id : null) ?? null, $json.source ?? null, $json.job_id ?? null, $json.title ?? null, $json.company ?? null, $json.location ?? null, $json.url ?? null, $json.published_at ?? null, $json.description ?? null] }}"
+        },
+        "operation": "executeQuery",
+        "query": "WITH saved AS (\n INSERT INTO jobs(source,job_id,title,company,location,url,published_at,description,listing_description)\n VALUES ($2,$3,$4,$5,$6,$7,$8,$9,$9)\n ON CONFLICT (source,job_id) DO UPDATE SET\n  title=excluded.title, company=excluded.company, location=excluded.location,\n  published_at=excluded.published_at, url=excluded.url,\n  listing_description=excluded.listing_description,\n  description=CASE WHEN (jobs.url,jobs.listing_description) IS DISTINCT FROM\n   (excluded.url,excluded.listing_description) THEN excluded.description ELSE jobs.description END,\n  application_url=CASE WHEN (jobs.url,jobs.listing_description) IS DISTINCT FROM\n   (excluded.url,excluded.listing_description) THEN NULL ELSE jobs.application_url END,\n  details_status=CASE WHEN (jobs.url,jobs.listing_description) IS DISTINCT FROM\n   (excluded.url,excluded.listing_description) THEN 'pending' ELSE jobs.details_status END,\n  details_fetched_at=CASE WHEN (jobs.url,jobs.listing_description) IS DISTINCT FROM\n   (excluded.url,excluded.listing_description) THEN NULL ELSE jobs.details_fetched_at END,\n  fetched_at=now()\n WHERE (jobs.title,jobs.company,jobs.location,jobs.url,jobs.published_at,jobs.listing_description)\n IS DISTINCT FROM (excluded.title,excluded.company,excluded.location,excluded.url,excluded.published_at,excluded.listing_description)\n RETURNING source,job_id\n), events AS (\n INSERT INTO pipeline_events(run_id,stage,source,job_id)\n SELECT r.run_id,'collect',saved.source,saved.job_id FROM saved\n JOIN pipeline_runs r ON r.run_id = $1 AND r.status='running'\n ON CONFLICT DO NOTHING\n)\nSELECT * FROM saved;"
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
@@ -469,6 +471,19 @@
       ],
       "id": "b1bf4aa2-341c-4771-807b-d8d02da3c9a9",
       "name": "Merge"
+    },
+    {
+      "id": "64413d71-9aaf-47d9-8ec7-f15bb2d625cb",
+      "name": "Called by Pipeline",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        292
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
     }
   ],
   "connections": {
@@ -586,11 +601,28 @@
           }
         ]
       ]
+    },
+    "Called by Pipeline": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "executionTimeout": 1800
   },
   "staticData": null,
   "pinData": {},

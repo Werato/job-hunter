@@ -1,7 +1,9 @@
+param([string]$BaseUrl = 'http://localhost:11434', [string]$Model = 'qwen3:4b')
+
 $ErrorActionPreference = 'Stop'
 
 $body = @{
-    model = 'qwen3:4b'
+    model = $Model
     messages = @(
         @{
             role = 'user'
@@ -12,13 +14,13 @@ $body = @{
     think = $false
     options = @{
         num_ctx = 4096
-		num_predict = 256
+        num_predict = 256
         temperature = 0
     }
 } | ConvertTo-Json -Depth 5
 
 $params = @{
-    Uri = 'http://localhost:11434/api/chat'
+    Uri = "$BaseUrl/api/chat"
     Method = 'Post'
     ContentType = 'application/json'
     Body = $body
