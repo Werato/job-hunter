@@ -14,7 +14,7 @@ def command(args):
 
 
 def query(sql):
-    result = command(["docker", "exec", "postgres", "psql", "-X", "-U", "jobhunter", "-d", "jobhunter", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql])
+    result = command(["docker", "compose", "-p", "job-hunter", "exec", "-T", "postgres", "psql", "-X", "-U", "jobhunter", "-d", "jobhunter", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql])
     if result.returncode:
         raise RuntimeError("Database query failed; inspect locally.")
     return result.stdout.strip()
@@ -24,7 +24,7 @@ def metadata():
     js = """const {DatabaseSync}=require('node:sqlite');
 const d=new DatabaseSync('/home/node/.n8n/database.sqlite',{readOnly:true});
 console.log(JSON.stringify(d.prepare('select id,active,versionId,updatedAt from workflow_entity').all()));"""
-    result = command(["docker", "exec", "n8n", "node", "--disable-warning=ExperimentalWarning", "-e", js])
+    result = command(["docker", "compose", "-p", "job-hunter", "exec", "-T", "n8n", "node", "--disable-warning=ExperimentalWarning", "-e", js])
     if result.returncode:
         raise RuntimeError("Cannot read local workflow metadata.")
     allowed = {WORKFLOW, "xUeK5bds33Fghu5W", "uxKvzrurrnwMHykx", "UNq1RRRECNMUBZH5", "SrFVxX2Sa0VFucB0"}
@@ -49,7 +49,7 @@ def main():
         raise RuntimeError("Invalid run watermark.")
     print("Executing local manual workflow; raw output suppressed.", flush=True)
     with tempfile.NamedTemporaryFile(prefix="jobhunter-cli-", suffix=".log", delete=False) as log:
-        result = subprocess.run(["docker", "exec", "-e", "N8N_RUNNERS_BROKER_PORT=5680", "n8n", "n8n", "execute", "--id=" + WORKFLOW], stdout=log, stderr=subprocess.STDOUT)
+        result = subprocess.run(["docker", "compose", "-p", "job-hunter", "exec", "-T", "-e", "N8N_RUNNERS_BROKER_PORT=5680", "n8n", "n8n", "execute", "--id=" + WORKFLOW], stdout=log, stderr=subprocess.STDOUT)
     print(f"n8n CLI exit code: {result.returncode}; raw diagnostics retained locally.", flush=True)
     rows = query("SELECT json_build_object('run_id',run_id,'status',status,'errors',summary->>'errors','jobs_changed',summary->>'jobs_changed','details_updated',summary->>'details_updated','analyses_saved',summary->>'analyses_saved','drafts_saved',summary->>'drafts_saved') FROM pipeline_runs WHERE run_id::bigint > " + before + " ORDER BY run_id::bigint")
     records = [json.loads(line) for line in rows.splitlines() if line]

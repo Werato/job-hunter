@@ -17,7 +17,7 @@ Job Hunter ingests public vacancies, enriches CV.lv postings, evaluates them aga
 | [test-llama.ps1](../test-llama.ps1), [test-ollama.ps1](../test-ollama.ps1) | Standalone PowerShell model smoke requests. Check endpoints against the current Compose configuration before use. |
 | [SETUP.md](../SETUP.md), [.gitignore](../.gitignore) | First-install, manual test, and troubleshooting instructions, plus ignore rules for local runtime artifacts. |
 
-Configure an n8n owner in the browser, then run `deploy.sh --init-workflows` to create the credential and bind the PostgreSQL nodes during import. The exports are inactive. The imported Schedule Trigger is disabled until the operator explicitly enables it after a successful manual test. Model files, candidate profiles, and CVs are local inputs. Compose mounts `cv/` at `/files/cv` as read-only.
+Configure an n8n owner in the browser, then run `deploy.sh --init-workflows` to create the credential and bind the PostgreSQL nodes during import. The exports are inactive. The imported Schedule Trigger is disabled until the operator explicitly enables it after a successful manual test. Model files, candidate profiles, and CVs are local inputs. Compose mounts `cv/` at `/files/cv` as read-only and private `applications/` at `/files/applications` as read-write for generated documents. Both are excluded from Git.
 
 ## Workflow contracts
 

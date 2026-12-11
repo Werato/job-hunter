@@ -12,3 +12,5 @@ Job Hunter collects vacancies, matches them against a local candidate profile, a
 - Separate confirmed behavior from assumptions and unverified runtime behavior. Preserve existing user changes and do not commit without explicit approval.
 - Update this file and [docs/PROJECT_MAP.md](docs/PROJECT_MAP.md) together when architecture or operational contracts change.
 - Run `python3 tests/check.py` for static workflow contracts and `python3 tests/integration.py` for an isolated CPU-only release check. Use the same Compose project selection for deployment and profile imports.
+
+- Keep generated application documents in local `applications/`, mounted at `/files/applications` with write access. Keep `cv/` read-only and both directories outside Git.
