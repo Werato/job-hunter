@@ -20,3 +20,26 @@ Azure prepare/run fast-forwards the local checkout only when clean; prepare star
 Candidate identity for document generation is supplied through local .env CANDIDATE_NAME, CANDIDATE_EMAIL, CANDIDATE_PHONE, CANDIDATE_LOCATION and CANDIDATE_GITHUB variables passed to n8n. Keep actual values private; model_profile filtering remains unchanged.
 
 Application folders contain CV.pdf, CoverLetter.pdf and Vacancy.txt (original listing URL). Azure scheduling is configured at 20:00 UTC; keep only one scheduled pipeline. Release exports disable notification nodes and remove credential references.
+
+## Technical debt — 2026-12-11
+
+Treat this as a prioritized backlog, not permission to implement everything at once.
+
+### P0 — Observability and run correctness
+- Reproduce the scheduled run that reported completed/zero errors although child calls failed because workflows were unpublished. Error rows appeared after finalization. Investigate branch ordering and wait semantics; do not assume the root cause.
+- Finalize once, after all child results and error writes. Azure must distinguish success, partial failure, failure, and a legitimate no-work run.
+- Log action, trigger origin, run ID, stage status, duration, and counts (selected, succeeded, failed, skipped). Reconcile counters with persisted results, including application drafts. Keep private payloads out of Azure logs.
+- Verify child publication before execution; keep Azure as the sole scheduler. Do not silently activate the n8n schedule.
+- Verify overlap protection at orchestrator level; standalone child runs must not overlap production runs.
+
+### P1 — Automated tests and Azure CI
+- Extend existing tests rather than introducing a new framework without need. Add an Azure validation pipeline or validation stage using synthetic fixtures, separate from production execution.
+- Add regression cases: unpublished child, late error, zero work, duplicate run, CV.lv with/without iframe, failed HTTP request, Remotive bypassing detail extraction, malformed model output, repeat execution without duplicate drafts, and PDF output contract.
+- Verify static checks and isolated CPU integration tests; publish test results to Azure where practical. Do not use real candidate data or production credentials in tests.
+- Test workflow export sanitization and publication requirements on fresh deployment.
+
+### P2 — Simplification and documentation
+- Keep selection SQL read-only; preserve composite identity and parameterized writes. Details Fetcher no longer needs item claims. Review remaining claim/retry logic before removal; preserve required consistency.
+- Move URL validation to ingestion or HTTP boundary before removing the SQL URL guard. Distinguish temporary retrieval failures from permanently unavailable listings.
+- Reconcile PROJECT_MAP with current exports and PDF generation. Review environment/variable-group separation in Azure as a later learning task.
+- Never change LLM prompts without the owner's explicit agreement. Do not add unnecessary backups.

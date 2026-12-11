@@ -68,3 +68,7 @@ Azure: azure/run.yml supports prepare, run and list_workflows. scripts/prepare-e
 Candidate identity for document generation is supplied through local .env CANDIDATE_NAME, CANDIDATE_EMAIL, CANDIDATE_PHONE, CANDIDATE_LOCATION and CANDIDATE_GITHUB variables passed to n8n. Keep actual values private; model_profile filtering remains unchanged.
 
 Application folders contain CV.pdf, CoverLetter.pdf and Vacancy.txt (original listing URL). Azure scheduling is configured at 20:00 UTC; keep only one scheduled pipeline. Release exports disable notification nodes and remove credential references.
+
+## Current maintenance priorities (2026-12-11)
+
+The prioritized technical debt and regression-test backlog are in [AGENTS.md](../AGENTS.md). Older workflow descriptions above require reconciliation with current exports: the details selector is read-only and unbounded, iframe extraction has a listing-URL fallback, and application generation produces local PDFs. The scheduled run exposed inconsistent finalization/error reporting; the exact cause remains unverified. Azure remains the intended sole scheduler. Existing static and isolated integration tests need regression coverage before further feature development.
