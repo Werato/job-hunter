@@ -2,7 +2,6 @@
   "id": "xUeK5bds33Fghu5W",
   "name": "MLOps Job Hunter v0.1",
   "description": null,
-  "active": false,
   "nodes": [
     {
       "parameters": {},
@@ -624,6 +623,7 @@
     "binaryMode": "separate",
     "executionTimeout": 1800
   },
+  "active": false,
   "staticData": null,
   "pinData": {},
   "tags": []

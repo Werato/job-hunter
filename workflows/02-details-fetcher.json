@@ -2,7 +2,6 @@
   "id": "uxKvzrurrnwMHykx",
   "name": "Job Details Fetcher",
   "description": null,
-  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -393,6 +392,7 @@
     "binaryMode": "separate",
     "executionTimeout": 1800
   },
+  "active": false,
   "staticData": null,
   "pinData": {},
   "tags": []

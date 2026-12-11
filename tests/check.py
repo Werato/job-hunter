@@ -24,5 +24,5 @@ for workflow in workflows:
             assert node["disabled"]
         if node["type"].endswith(".executeWorkflow"):
             assert node["parameters"]["workflowId"]["value"] in ids
-assert postgres_count == 16
-print("Five inactive workflows, valid references, and 16 PostgreSQL bindings to provision.")
+assert postgres_count == 17
+print("Five inactive workflows, valid references, and 17 PostgreSQL bindings to provision.")

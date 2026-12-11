@@ -1,6 +1,14 @@
 trigger: none
 pr: none
 
+schedules:
+  - cron: "0 20 * * *"
+    displayName: Daily Job Hunter (20:00 UTC)
+    branches:
+      include:
+        - main
+    always: true
+
 pool:
   name: Default
   demands:
@@ -25,13 +33,14 @@ steps:
       git merge --ff-only "$(Build.SourceVersion)"
       bash scripts/prepare-environment.sh
     displayName: Prepare Environment
-    condition: and(succeeded(), ne('${{ parameters.action }}', 'list_workflows'))
+    condition: and(succeeded(), or(eq(variables['Build.Reason'], 'Schedule'), ne('${{ parameters.action }}', 'list_workflows')))
   - bash: |
       set -euo pipefail
+      if [ "$BUILD_REASON" = Schedule ]; then ACTION=run; fi
       python3 scripts/azure-control.py "$ACTION"
     timeoutInMinutes: 180
     displayName: Control local n8n
-    condition: and(succeeded(), ne('${{ parameters.action }}', 'prepare'))
+    condition: and(succeeded(), or(eq(variables['Build.Reason'], 'Schedule'), ne('${{ parameters.action }}', 'prepare')))
     env:
       ACTION: ${{ parameters.action }}
       JOB_HUNTER_PATH: /opt/job-hunter
