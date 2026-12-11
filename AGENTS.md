@@ -18,3 +18,5 @@ Job Hunter collects vacancies, matches them against a local candidate profile, a
 Azure prepare/run fast-forwards the local checkout only when clean; prepare starts GPU Compose services and checks readiness without importing workflows. n8n receives POSTGRES_PASSWORD explicitly; environment expressions are enabled and trusted editors can read container environment.
 
 Candidate identity for document generation is supplied through local .env CANDIDATE_NAME, CANDIDATE_EMAIL, CANDIDATE_PHONE, CANDIDATE_LOCATION and CANDIDATE_GITHUB variables passed to n8n. Keep actual values private; model_profile filtering remains unchanged.
+
+Application folders contain CV.pdf, CoverLetter.pdf and Vacancy.txt (original listing URL). Azure scheduling is configured at 20:00 UTC; keep only one scheduled pipeline. Release exports disable notification nodes and remove credential references.

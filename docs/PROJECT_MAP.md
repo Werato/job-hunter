@@ -66,3 +66,5 @@ The orchestrator calls the four child workflows in this order and waits for each
 Azure: azure/run.yml supports prepare, run and list_workflows. scripts/prepare-environment.sh starts local GPU services and checks readiness; run prepares before executing. No workflow import or schedule activation. PostgreSQL password is explicitly passed to n8n for environment expressions; access is not a per-variable allowlist.
 
 Candidate identity for document generation is supplied through local .env CANDIDATE_NAME, CANDIDATE_EMAIL, CANDIDATE_PHONE, CANDIDATE_LOCATION and CANDIDATE_GITHUB variables passed to n8n. Keep actual values private; model_profile filtering remains unchanged.
+
+Application folders contain CV.pdf, CoverLetter.pdf and Vacancy.txt (original listing URL). Azure scheduling is configured at 20:00 UTC; keep only one scheduled pipeline. Release exports disable notification nodes and remove credential references.

@@ -17,7 +17,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT\n    j.source,\n    j.job_id,\n    j.profile_id,\n    j.professional_data,\n    j.title,\n    j.company,\n    j.description,\n    j.fetched_at,\n    j.input_revision,\n    a.result AS analysis\nFROM job_profile_inputs j\nJOIN LATERAL (\n    SELECT result\n    FROM job_analysis a\n    WHERE a.source = j.source\n        AND a.job_id = j.job_id\n        AND a.profile_id = j.profile_id\n    ORDER BY\n        (a.input_revision = j.input_revision) DESC,\n        a.input_revision\n    LIMIT 1\n) a ON true\nLEFT JOIN application_drafts d\n    USING (source, job_id, profile_id)\nWHERE j.profile_id = 1\n    AND (a.result->>'technical_match')::integer >= 70\n    AND (a.result->>'recommend_apply')::boolean = true\n    --AND d.job_id IS NULL\nORDER BY j.fetched_at DESC;",
+        "query": "SELECT\n    j.source,\n    j.job_id,\n    j.profile_id,\n    j.professional_data,\n    j.title,\n    j.company,\n    j.description,\n    j.url,\n    j.fetched_at,\n    j.input_revision,\n    a.result AS analysis\nFROM job_profile_inputs j\nJOIN LATERAL (\n    SELECT result\n    FROM job_analysis a\n    WHERE a.source = j.source\n        AND a.job_id = j.job_id\n        AND a.profile_id = j.profile_id\n    ORDER BY\n        (a.input_revision = j.input_revision) DESC,\n        a.input_revision\n    LIMIT 1\n) a ON true\nLEFT JOIN application_drafts d\n    USING (source, job_id, profile_id)\nWHERE j.profile_id = 1\n    AND (a.result->>'technical_match')::integer >= 70\n    AND (a.result->>'recommend_apply')::boolean = true\n    AND d.job_id IS NULL\nORDER BY j.fetched_at DESC;",
         "options": {
           "queryReplacement": "="
         }
@@ -220,7 +220,7 @@
     {
       "parameters": {
         "executeOnce": false,
-        "command": "={{ 'mkdir -p -- \"' + $json.application_path + '\"' }}"
+        "command": "={{ 'mkdir -p -- ' + JSON.stringify($json.application_path) + ' && printf %s ' + \"'\" + String($json.url ?? '').replace(/'/g, \"'\\\"'\\\"'\") + \"'\" + ' > ' + JSON.stringify($json.application_path + '/Vacancy.txt') }}"
       },
       "type": "n8n-nodes-base.executeCommand",
       "typeVersion": 1,

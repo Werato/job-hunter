@@ -1,6 +1,6 @@
 # Job Hunter
 
-Job Hunter collects job listings, enriches CV.lv vacancies, ranks them against a local candidate profile with llama.cpp, and stores cover-letter drafts for review. PostgreSQL holds the pipeline data and n8n orchestrates the work. The workflow ends at draft generation and leaves submission to the user.
+Job Hunter collects job listings, enriches CV.lv vacancies, ranks them against a local candidate profile with llama.cpp, and generates tailored CV and cover-letter PDFs for review. PostgreSQL holds the pipeline data and n8n orchestrates the work. The workflow ends at draft generation and leaves submission to the user.
 
 ## Quick start
 
@@ -19,7 +19,7 @@ Open **Job Hunter - Pipeline** in n8n and click **Execute workflow**. Inspect th
 
 ```mermaid
 flowchart LR
-    Trigger[Manual or scheduled n8n trigger] --> Run[Orchestrator]
+    Trigger[Manual n8n or Azure DevOps trigger] --> Run[Orchestrator]
     Run --> Collect[Collect listings]
     Collect --> Details[Fetch CV.lv details]
     Details --> Analyze[Analyze match]
@@ -28,6 +28,8 @@ flowchart LR
     Pages[Public vacancy pages] --> Details
     Analyze <--> Model[Local llama.cpp]
     Draft <--> Model
+    Draft --> PDF[CVEdit / Gotenberg]
+    PDF --> Files[Local application files]
     Collect --> PG[(PostgreSQL)]
     Details --> PG
     Analyze <--> PG
@@ -45,6 +47,36 @@ flowchart LR
 | Application generator | Persists a cover letter and a local CV path for an eligible current analysis. |
 
 See the [project map](docs/PROJECT_MAP.md) for workflow files, dependencies, tables, and data revision rules.
+
+## Azure DevOps — hybrid automation
+
+Azure DevOps acts as the control plane; a self-hosted Linux agent executes the pipeline on the local workstation. Docker Compose runs n8n, PostgreSQL, llama.cpp and the PDF generation services locally.
+
+```mermaid
+flowchart LR
+    Azure[Azure DevOps: manual or scheduled run] --> Agent[Self-hosted Linux agent]
+    subgraph Local[Local infrastructure]
+        Agent --> Compose[Docker Compose]
+        Compose --> N8N[n8n]
+        N8N --> DB[(PostgreSQL)]
+        N8N --> LLM[Local LLM inference]
+        N8N --> PDF[CVEdit / Gotenberg]
+        PDF --> Files[Private application folders]
+    end
+    Agent --> Status[Technical run summary]
+    Status --> Azure
+```
+
+- [Pipeline definition](azure/run.yml): manual actions and daily scheduling at 20:00 UTC.
+- [Environment preparation](scripts/prepare-environment.sh): starts and checks local services.
+- [Local control script](scripts/azure-control.py): executes the local workflow and reports technical status without uploading raw model output or application documents.
+- [Workflow export](scripts/export-workflows.sh): removes pinned data and credential references, checks known private values, and validates release definitions.
+
+Manual Azure execution has been verified; the first scheduled execution has not yet been confirmed. Configure only one scheduled pipeline and keep the Azure project private. Local workflow edits are not automatically imported from Git by Azure.
+
+## Application output
+
+Each eligible vacancy gets a private folder under `applications/` containing `CV.pdf`, `CoverLetter.pdf` and `Vacancy.txt` (the original vacancy URL). Existing drafts are excluded from subsequent selection. Review every generated document before submitting it; no application is sent automatically.
 
 ## Data handling
 
