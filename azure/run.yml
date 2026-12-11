@@ -2,8 +2,8 @@ trigger: none
 pr: none
 
 schedules:
-  - cron: "0 20 * * *"
-    displayName: Daily Job Hunter (20:00 UTC)
+  - cron: "40 21 * * *"
+    displayName: Daily Job Hunter (21:40 UTC)
     branches:
       include:
         - main
