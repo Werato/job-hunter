@@ -1,0 +1,25 @@
+trigger: none
+pr: none
+
+pool:
+  name: Default
+  demands:
+    - Agent.Name -equals ai-lab
+
+parameters:
+  - name: action
+    type: string
+    default: list_workflows
+    values:
+      - list_workflows
+      - run
+
+steps:
+  - checkout: self
+  - bash: |
+      set -euo pipefail
+      python3 scripts/azure-control.py "$ACTION"
+    displayName: Control local n8n
+    env:
+      ACTION: ${{ parameters.action }}
+      JOB_HUNTER_PATH: /opt/job-hunter
