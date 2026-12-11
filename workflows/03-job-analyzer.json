@@ -55,7 +55,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT j.*\nFROM job_profile_inputs j\nLEFT JOIN job_analysis a\n    ON a.source = j.source\n    AND a.job_id = j.job_id\n    AND a.profile_id = j.profile_id\n    AND a.input_revision = j.input_revision\nWHERE j.profile_id = 1\n    AND a.job_id IS NULL\n    AND NULLIF(TRIM(j.description), '') IS NOT NULL\nORDER BY j.fetched_at DESC\n  LIMIT 15;\n",
+        "query": "SELECT j.*\nFROM job_profile_inputs j\nLEFT JOIN job_analysis a\n    ON a.source = j.source\n    AND a.job_id = j.job_id\n    AND a.profile_id = j.profile_id\n    AND a.input_revision = j.input_revision\nWHERE j.profile_id = 1\n    AND a.job_id IS NULL\n    AND NULLIF(TRIM(j.description), '') IS NOT NULL\nORDER BY j.fetched_at DESC;\n",
         "options": {
           "queryReplacement": "={{ [$execution.id] }}"
         }
