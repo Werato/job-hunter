@@ -1,0 +1,45 @@
+trigger: none
+pr: none
+
+pool:
+  name: Default
+  demands:
+    - Agent.Name -equals ai-lab
+
+parameters:
+  - name: projectPath
+    type: string
+    default: /opt/job-hunter
+
+steps:
+  - checkout: none
+  - bash: |
+      set -euo pipefail
+      cd -- "$JOB_HUNTER_PATH"
+      test -f compose.yaml
+      test -f deploy.sh
+      docker info >/dev/null
+      docker compose version
+      python3 - <<'PYTHON'
+      import json, os, pathlib, subprocess
+      env = os.environ.copy()
+      for key in ('MODEL_FILE', 'POSTGRES_PASSWORD'):
+          value = env.get(key, '')
+          if not value or (value.startswith('$(') and value.endswith(')')):
+              env.pop(key, None)
+      result = subprocess.run(['docker', 'compose', '-p', 'job-hunter', 'config', '--format', 'json'], env=env, capture_output=True, text=True)
+      if result.returncode:
+          raise SystemExit('Compose configuration invalid; inspect locally.')
+      command = json.loads(result.stdout)['services']['llama-cpp']['command']
+      model = command[command.index('-m') + 1]
+      path = pathlib.Path('models') / model.removeprefix('/models/')
+      if not model.startswith('/models/') or not path.is_file() or not path.stat().st_size:
+          raise SystemExit('Configured model missing or empty.')
+      print('Compose configuration and local model: OK')
+      PYTHON
+      docker ps -a --filter label=com.docker.compose.project=job-hunter --format '{{.Names}} {{.Status}}'
+      echo 'Infrastructure check complete. Service statuses above are informational.'
+    displayName: Check local Job Hunter infrastructure
+    env:
+      JOB_HUNTER_PATH: ${{ parameters.projectPath }}
+      MODEL_FILE: $(MODEL_FILE)
