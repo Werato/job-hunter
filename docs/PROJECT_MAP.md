@@ -64,3 +64,5 @@ The orchestrator calls the four child workflows in this order and waits for each
 - **Verification boundary:** The release smoke test uses disposable PostgreSQL and n8n instances, synthetic vacancy and model responses, and the same manual execution path as the n8n editor. The pinned CPU image was also tested with the default GGUF and the analyzer schema. Live job-board responses, NVIDIA execution, and Windows transfers need separate verification.
 
 Azure: azure/run.yml supports prepare, run and list_workflows. scripts/prepare-environment.sh starts local GPU services and checks readiness; run prepares before executing. No workflow import or schedule activation. PostgreSQL password is explicitly passed to n8n for environment expressions; access is not a per-variable allowlist.
+
+Candidate identity for document generation is supplied through local .env CANDIDATE_NAME, CANDIDATE_EMAIL, CANDIDATE_PHONE, CANDIDATE_LOCATION and CANDIDATE_GITHUB variables passed to n8n. Keep actual values private; model_profile filtering remains unchanged.

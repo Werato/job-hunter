@@ -16,3 +16,5 @@ Job Hunter collects vacancies, matches them against a local candidate profile, a
 - Keep generated application documents in local `applications/`, mounted at `/files/applications` with write access. Keep `cv/` read-only and both directories outside Git.
 
 Azure prepare/run fast-forwards the local checkout only when clean; prepare starts GPU Compose services and checks readiness without importing workflows. n8n receives POSTGRES_PASSWORD explicitly; environment expressions are enabled and trusted editors can read container environment.
+
+Candidate identity for document generation is supplied through local .env CANDIDATE_NAME, CANDIDATE_EMAIL, CANDIDATE_PHONE, CANDIDATE_LOCATION and CANDIDATE_GITHUB variables passed to n8n. Keep actual values private; model_profile filtering remains unchanged.
