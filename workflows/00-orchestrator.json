@@ -20,7 +20,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "12 20 * * *"
+              "expression": "40 21 * * *"
             }
           ]
         }

@@ -153,7 +153,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select * from pipeline_errors ORDER BY error_id desc LIMIT 10",
+        "query": "SELECT job_id, title, url\nFROM jobs\nWHERE details_status = 'unavailable';",
         "options": {}
       },
       "type": "n8n-nodes-base.postgres",
