@@ -47,6 +47,7 @@ if (( gpu )); then
 fi
 if (( ollama )); then c+=(--profile ollama); fi
 mkdir -p cv models
+mkdir -p -m 700 applications
 if (( restore )); then
   [[ -f migration/COMPLETE && -s migration/n8n.tar.gz && -s migration/jobhunter.dump && -s migration/.env ]] || fail 'Incomplete migration directory'
   [[ ! -e migration/RESTORED ]] || fail 'Migration already restored. Run without --restore.'

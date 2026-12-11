@@ -67,3 +67,7 @@ __pycache__/
 *.sqlite-shm
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Local application documents and private handoff
+/applications/
+/JOB_HUNTER_AZURE_HANDOFF.md
