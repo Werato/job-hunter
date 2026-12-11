@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 WORKFLOW = "JobHunterPipeline01"
 
@@ -47,11 +48,13 @@ def main():
     if not re.fullmatch(r"[0-9]+", before):
         raise RuntimeError("Invalid run watermark.")
     print("Executing local manual workflow; raw output suppressed.", flush=True)
-    result = subprocess.run(["docker", "exec", "n8n", "n8n", "execute", "--id=" + WORKFLOW], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    with tempfile.NamedTemporaryFile(prefix="jobhunter-cli-", suffix=".log", delete=False) as log:
+        result = subprocess.run(["docker", "exec", "-e", "N8N_RUNNERS_BROKER_PORT=5680", "n8n", "n8n", "execute", "--id=" + WORKFLOW], stdout=log, stderr=subprocess.STDOUT)
+    print(f"n8n CLI exit code: {result.returncode}; raw diagnostics retained locally.", flush=True)
     rows = query("SELECT json_build_object('run_id',run_id,'status',status,'errors',summary->>'errors','jobs_changed',summary->>'jobs_changed','details_updated',summary->>'details_updated','analyses_saved',summary->>'analyses_saved','drafts_saved',summary->>'drafts_saved') FROM pipeline_runs WHERE run_id::bigint > " + before + " ORDER BY run_id::bigint")
     records = [json.loads(line) for line in rows.splitlines() if line]
     if len(records) != 1:
-        raise RuntimeError("Cannot uniquely identify the new run; inspect locally.")
+        raise RuntimeError("No unique new pipeline run found; inspect local CLI diagnostics.")
     record = records[0]
     print(json.dumps(record), flush=True)
     if result.returncode or record["status"] not in ("completed", "partial"):
@@ -64,6 +67,9 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(1)
     except Exception:
         print("Job Hunter control failed; inspect local n8n and database diagnostics.", file=sys.stderr)
         sys.exit(1)
