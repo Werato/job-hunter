@@ -6,8 +6,8 @@ services:
     restart: unless-stopped
   cvedit:
     build:
-      context: https://github.com/Werato/CVEdit.git#d41c4a205e863ffa76d006dd2ec32704514431dc
-    image: job-hunter/cvedit:d41c4a2
+      context: https://github.com/Werato/CVEdit.git#f379063b347f141144a5fb37ed0a721b1787e742
+    image: job-hunter/cvedit:f379063
     restart: unless-stopped
     environment:
       Pdf__BaseUrl: http://gotenberg:3000/
@@ -25,9 +25,11 @@ services:
       GENERIC_TIMEZONE: ${JOB_HUNTER_TIMEZONE:-Europe/Riga}
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
       N8N_RESTRICT_FILE_ACCESS_TO: /files/cv;/files/applications
+      NODES_EXCLUDE: '["n8n-nodes-base.localFileTrigger"]'
       N8N_SSRF_PROTECTION_ENABLED: "true"
       N8N_SSRF_ALLOWED_HOSTNAMES: llama-cpp,cvedit
-      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set password in .env}
       EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
       EXECUTIONS_DATA_SAVE_ON_ERROR: none
       EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "false"

@@ -14,3 +14,5 @@ Job Hunter collects vacancies, matches them against a local candidate profile, a
 - Run `python3 tests/check.py` for static workflow contracts and `python3 tests/integration.py` for an isolated CPU-only release check. Use the same Compose project selection for deployment and profile imports.
 
 - Keep generated application documents in local `applications/`, mounted at `/files/applications` with write access. Keep `cv/` read-only and both directories outside Git.
+
+Azure prepare/run fast-forwards the local checkout only when clean; prepare starts GPU Compose services and checks readiness without importing workflows. n8n receives POSTGRES_PASSWORD explicitly; environment expressions are enabled and trusted editors can read container environment.

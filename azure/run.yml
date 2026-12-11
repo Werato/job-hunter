@@ -13,13 +13,25 @@ parameters:
     values:
       - list_workflows
       - run
+      - prepare
 
 steps:
   - checkout: self
   - bash: |
       set -euo pipefail
+      cd /opt/job-hunter
+      test -z "$(git status --porcelain)" || { echo "Local checkout has uncommitted changes"; exit 1; }
+      git fetch origin main
+      git merge --ff-only "$(Build.SourceVersion)"
+      bash scripts/prepare-environment.sh
+    displayName: Prepare Environment
+    condition: and(succeeded(), ne('${{ parameters.action }}', 'list_workflows'))
+  - bash: |
+      set -euo pipefail
       python3 scripts/azure-control.py "$ACTION"
+    timeoutInMinutes: 180
     displayName: Control local n8n
+    condition: and(succeeded(), ne('${{ parameters.action }}', 'prepare'))
     env:
       ACTION: ${{ parameters.action }}
       JOB_HUNTER_PATH: /opt/job-hunter

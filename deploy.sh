@@ -3,6 +3,12 @@ set -Eeuo pipefail
 cd -- "$(dirname -- "$0")"
 umask 077
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+# Ignore empty or unresolved Azure macro values; Compose then reads local .env.
+for key in POSTGRES_PASSWORD MODEL_FILE JOB_HUNTER_TIMEZONE LLAMA_CONTEXT_SIZE LLAMA_THREADS LLAMA_GPU_LAYERS LLAMA_IMAGE LLAMA_CUDA_IMAGE OLLAMA_IMAGE N8N_PORT LLAMA_PORT OLLAMA_PORT COMPOSE_PROJECT_NAME; do
+  value=${!key-}
+  if [[ -z "$value" || "$value" == '$('*')' ]]; then unset "$key"; fi
+done
+unset key value
 gpu=0; restore=0; ollama=0; init_workflows=0; repair=0
 for arg in "$@"; do
   case "$arg" in
@@ -86,7 +92,7 @@ PY
   if [[ -d migration/models ]]; then cp -an migration/models/. models/; fi
 elif [[ -e migration/RESTORE_IN_PROGRESS && ! -e migration/RESTORED ]]; then
   fail 'A transfer is in progress. Resume it with --restore before deploying.'
-elif [[ ! -e .env ]] || grep -qx "POSTGRES_PASSWORD=" .env; then
+elif [[ -z ${POSTGRES_PASSWORD:-} ]] && { [[ ! -e .env ]] || grep -qx "POSTGRES_PASSWORD=" .env; }; then
   volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.volume=postgres_data) ||
     fail 'Cannot inspect PostgreSQL volumes'
   [[ -z "$volumes" ]] || fail 'PostgreSQL storage already exists. Restore its original POSTGRES_PASSWORD in .env before deploying.'
@@ -101,7 +107,7 @@ elif [[ ! -e .env ]] || grep -qx "POSTGRES_PASSWORD=" .env; then
   fi
   unset password
 fi
-chmod 600 .env || fail 'Cannot protect .env (expected permissions 600)'
+if [[ -e .env ]]; then chmod 600 .env || fail 'Cannot protect .env (expected permissions 600)'; fi
 # Resolve the model path using Compose itself, including .env overrides.
 command -v python3 >/dev/null || fail 'python3 is required'
 model_path=$("${c[@]}" config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin)["services"]["llama-cpp"]["command"]; print(c[c.index("-m")+1])') || fail 'Check .env and run docker compose config --quiet to diagnose Compose configuration'
@@ -189,7 +195,7 @@ done
 if (( ollama )); then
   "${c[@]}" up -d --wait --wait-timeout 180 ollama || fail 'Could not start ollama; inspect docker compose -p job-hunter logs ollama'
 fi
-"${c[@]}" up -d --build --wait --wait-timeout 180 cvedit || fail 'Could not build or start CVEdit from the pinned GitHub revision'
+"${c[@]}" up -d --wait --wait-timeout 180 cvedit || fail 'Could not build or start CVEdit from the pinned GitHub revision'
 "${c[@]}" up -d --wait --wait-timeout 180 n8n || fail 'Could not start n8n; inspect docker compose -p job-hunter logs n8n'
 endpoint_n8n=$("${c[@]}" port n8n 5678)
 for ((i=0;i<90;i++)); do
