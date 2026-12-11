@@ -6,8 +6,8 @@ services:
     restart: unless-stopped
   cvedit:
     build:
-      context: https://github.com/Werato/CVEdit.git#f379063b347f141144a5fb37ed0a721b1787e742
-    image: job-hunter/cvedit:f379063
+      context: https://github.com/Werato/CVEdit.git#1978f49b834638cf54fe3ff71f5937b4774fd234
+    image: job-hunter/cvedit:1978f49
     restart: unless-stopped
     environment:
       Pdf__BaseUrl: http://gotenberg:3000/
